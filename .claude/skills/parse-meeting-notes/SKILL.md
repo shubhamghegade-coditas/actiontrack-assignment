@@ -35,7 +35,9 @@ Authoritative description: `docs/SDD.md` §3 (observed formats), §6 (rules), §
 ```python
 def test_new_variation(fixture):
     meeting = parse_note_file(fixture("new_variation.md"))
-    assert [(i.owner_token, i.task, i.due) for i in meeting.items] == [("Sam", "ship it", date(2026, 3, 6))]
+    assert [(i.owner_token, i.task, i.due) for i in meeting.items] == [
+        ("Sam", "ship it", date(2026, 3, 6))
+    ]
 ```
 
 - Date phrases: add a row to the parametrised table in `tests/test_dates.py` (include the weekday of the meeting date).
