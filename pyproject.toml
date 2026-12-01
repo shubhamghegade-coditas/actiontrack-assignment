@@ -24,6 +24,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+# notes/ is read-only input; never lint/format it (or docs/markdown).
+extend-exclude = ["notes", "docs", ".claude", "*.md"]
 target-version = "py311"
 
 [tool.ruff.lint]

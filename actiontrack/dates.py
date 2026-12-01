@@ -1,4 +1,7 @@
-"""Hand-written, deterministic date resolution. Pure: no clock access, only the meeting date as anchor."""
+"""Hand-written, deterministic date resolution.
+
+Pure: no clock access; the meeting date is the only anchor.
+"""
 
 from __future__ import annotations
 
