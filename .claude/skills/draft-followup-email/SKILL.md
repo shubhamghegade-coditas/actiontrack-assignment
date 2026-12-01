@@ -21,11 +21,11 @@ Hi Priya,
 Quick follow-up on the action items from our recent meetings. Here is where things stand:
 
 Overdue (2)
-  - [#3] Send the revised quote to Acme — was due 2026-09-04 (Quote portal kickoff, 2026-09-01)
+  - [#3] Send the revised quote to Acme (was due 2026-09-04, 16 days overdue; from 2026-09-01 meeting)
 
 Open (3)
-  - [#9] Write the test plan — due 2026-10-02 (Billing migration sync, 2026-09-03)
-  - [#12] Triage the bug list — no due date (QA sync, 2026-09-25)
+  - [#9] Write the test plan (due 2026-10-02; from 2026-09-03 meeting)
+  - [#12] Triage the bug list (no due date; from 2026-09-25 meeting)
 
 If anything is already done, blocked, or needs a new date, just reply and I'll update the tracker.
 

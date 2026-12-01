@@ -22,7 +22,7 @@ Authoritative description: `docs/SDD.md` §3 (observed formats), §6 (rules), §
 
 1. Look at real examples first (`notes/` — read-only!). Add the variation to the SDD §3 table.
 2. Write the failing test + fixture first (below).
-3. Change the smallest layer: metadata → `parser._read_metadata`; item line → `parser.split_item`;
+3. Change the smallest layer: metadata → `parser._read_metadata` (`_read_header` / `_read_front_matter`); item line → `parser.split_item`;
    date phrase → `dates.resolve_due` (keep it pure; `meeting_date` is the only anchor); owner → `owners.py`.
 4. Never guess: if a date/owner can't be resolved, leave due empty / owner `unassigned`.
 5. Run `pytest -q` and `ruff check .`.
@@ -35,8 +35,8 @@ Authoritative description: `docs/SDD.md` §3 (observed formats), §6 (rules), §
 ```python
 def test_new_variation(fixture):
     meeting = parse_note_file(fixture("new_variation.md"))
-    assert [(i.owner_token, i.task, i.due) for i in meeting.items] == [
-        ("Sam", "ship it", date(2026, 3, 6))
+    assert [(i.owner_tokens, i.task, i.due) for i in meeting.items] == [
+        (("Sam",), "Ship it", date(2026, 3, 6))
     ]
 ```
 

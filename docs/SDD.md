@@ -160,6 +160,7 @@ Item ids are integers, stable across re-ingest.
 | `end of next month` | last day of the next month |
 | `mid-October`, `mid October`, `mid-month` | the 15th of that (or the meeting's) month |
 | `next month` | same day next month, clamped to month length |
+| trailing bare `tomorrow`, `today`, `tonight`, `EOD`, `next week`, `end of week/month` with **no** `by`/`on` marker | resolved the same way (`call Acme tomorrow`); a bare weekday (`meet Acme Friday`) is *not* treated as a deadline |
 | anything else | `None` |
 
 `parse_absolute(text)` accepts only the absolute rows (used for the meeting date) and returns `None` otherwise.
@@ -187,8 +188,10 @@ Input: owner token (`Priya`, `Priya N.`, `anita`, `Priya Shah`) and the meeting'
 4. `list` renders ambiguous owners as `⚠ ambiguous: Priya Nair | Priya Shah` and unassigned as `unassigned`.
 
 `followup <query>` matches against the distinct resolved owner names: exact full name (case-insensitive) wins;
-otherwise unique prefix of the full name *or* of any name part's start (`priya n`, `Priya Na`, `nair` is **not** a
-prefix → no match). More than one match ⇒ error listing candidates, exit code 2, no draft. `unassigned` ⇒
+otherwise a case-insensitive prefix of the full name (`priya n` ⇒ Priya Nair; `nair` is **not** a prefix ⇒ no
+match). More than one match ⇒ error listing the candidates, exit code 1, no draft. The candidate set is the distinct
+resolved owner names in the database (an owner who only appears as an *ambiguous* candidate is not in it; the
+command prints a note when open ambiguous items may also belong to the chosen person). `unassigned` ⇒
 clear message that unassigned items cannot be followed up and how to fix (edit the note, re-ingest).
 
 ## 8. Deduplication (`dedup.py`)
@@ -215,8 +218,8 @@ Files are ingested in `(meeting_date, filename)` order so "earliest" is determin
 
 ## 9. CLI spec
 
-Global: `--db PATH` (env `ACTIONTRACK_DB`). Exit codes: 0 ok, 1 user error (unknown id, ambiguity, nothing to do),
-2 usage error (Typer).
+Global: `--db PATH` (env `ACTIONTRACK_DB`). Exit codes: 0 ok, 1 user error (unknown id, unknown/ambiguous owner,
+unassigned, bad folder, unwritable DB), 2 usage error (bad option/date, missing owner and `--all`).
 
 ```
 actiontrack ingest <folder>
@@ -228,9 +231,11 @@ actiontrack followup --all   [--dry-run] [--today …]
 
 - `ingest` summary: files parsed; skipped files with reason; items added; duplicates merged (+ already-known lines).
   A missing folder is a clean error, not a traceback.
-- `list`: Rich table `ID | Owner | Task | Due | Status | Meeting | Seen`, overdue rows red, ambiguous rows yellow with ⚠.
-  `--owner` uses the same matcher as `followup` (substring-insensitive on full name for filtering);
-  `--due-before` excludes items with no due date. Sorted by due date (empty last), then id.
+- `list`: Rich table `ID | Owner | Task | Due | Status | Meeting | Seen`, overdue shown in red, ambiguous/unassigned
+  owners in yellow with ⚠. `--status open` means *stored* status open, so it **includes** overdue items (overdue is
+  the subset past due); `done` and `overdue` are as named. `--owner` uses the same matcher as `followup` (exact
+  full name, else prefix) and also surfaces ambiguous items whose candidates match; `--due-before D` means due date
+  **strictly before** D and excludes undated items. Sorted by due date (empty last), then id.
   Footer line counts open/overdue/done. `--today` defaults to the real date.
 - `done <id>`: `Item 12 marked done`; unknown id ⇒ `No item with id 99` exit 1; already done is a no-op message.
 - `followup`: see §10. `--all` drafts one email per owner with open items; afterwards reports counts of
@@ -250,7 +255,8 @@ followup → select owner items (overdue first) → composer.build_followup → 
 `DraftClient` is a `Protocol` with one method: `create_draft(draft: Draft) -> DraftResult`.
 
 - `McpDraftClient`: connects to the configured Gmail MCP server (stdio command via `ACTIONTRACK_GMAIL_MCP_COMMAND`,
-  or streamable HTTP via `ACTIONTRACK_GMAIL_MCP_URL`), lists tools, and calls **only** the create-draft tool
+  or streamable HTTP via `ACTIONTRACK_GMAIL_MCP_URL`; built on the `mcp` 2.x `Client`), lists tools, and calls
+  **only** the create-draft tool
   (default name `create_draft`, override `ACTIONTRACK_GMAIL_DRAFT_TOOL`). Arguments follow the connector schema:
   `to[]`, `subject`, `body` (plain text, no markdown).
 - `FakeDraftClient`: in-memory list of drafts + a log of tool names called (tests).
@@ -261,17 +267,19 @@ followup → select owner items (overdue first) → composer.build_followup → 
 
 1. No function in the package references a send endpoint; the only tool name the MCP client can call is the
    draft tool, validated against an allow-list of exactly one name.
-2. The guard rejects (raises `NeverSendError`) any configured tool name containing `send`, in any case, including
-   `ACTIONTRACK_GMAIL_DRAFT_TOOL=send_message`.
+2. The guard (`validate_draft_tool_name`) raises `NeverSendError` unless the configured tool name contains both
+   `create` and `draft` and does not contain `send` (any case): `send_message`, `send_draft`, `delete_draft`,
+   `reply` are all refused, including via `ACTIONTRACK_GMAIL_DRAFT_TOOL`. It runs at construction and again right
+   before each call.
 3. The fallback writes a file; it never opens an SMTP connection (`smtplib` is not imported).
 4. Tests: (a) static scan of every `actiontrack/*.py` for `smtplib`, `send_message`, `.send(`, `messages.send`,
-   `drafts.send`; (b) MCP client run against a fake session that records tool calls proves only `create_draft` is
-   called and a `send_message` override is refused; (c) fallback test proves no network/SMTP module is imported.
+   `drafts.send`; (b) the MCP client is exercised both against a recording fake and against a **real stdio MCP server** that also
+   exposes a decoy `send_message` tool: its call log must contain only `create_draft`, and a `send_message` override is refused; (c) fallback test proves no network/SMTP module is imported.
 
 Email template and tone: see `.claude/skills/draft-followup-email/SKILL.md`. Subject
 `Action items follow-up: N open (M overdue)`; greeting by first name; overdue section first (oldest due first),
 then open with due dates, then open without due dates; each line carries the task, due date and source meeting;
-closes by inviting a reply for anything already done or blocked, and notes it is a draft for review.
+each line looks like `[#12] task (due 2026-10-02; from 2026-09-30 meeting)`; closes by inviting a reply for anything already done or blocked, and notes it is a draft for review.
 
 ## 11. Error handling
 
