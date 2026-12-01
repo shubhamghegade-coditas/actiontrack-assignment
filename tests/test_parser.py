@@ -82,7 +82,7 @@ def test_bullets_nesting_checked_and_due_phrases(fixture):
     assert summary(m) == [
         (("Meera",), "Finalise targets", date(2026, 10, 3), False),  # past date, same year
         (("Karan",), "Validate targets", date(2026, 10, 5), False),
-        (("Lena",), "Run the survey, results", date(2026, 10, 15), False),
+        (("Lena",), "Run the survey", date(2026, 10, 15), False),
         (("Sam",), "Propose the rota", date(2026, 10, 15), False),
         (("Karan",), "Sign off", None, True),
     ]

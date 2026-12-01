@@ -228,6 +228,8 @@ def split_item(text: str, meeting_date: date) -> tuple[tuple[str, ...], str, dat
         resolved = resolve_due(task[marker.end() :], meeting_date)
         if resolved is not None and task[: marker.start()].strip(" -–—,;:"):
             due, task = resolved, task[: marker.start()]
+            if marker.group().strip().lower() == "due":  # "..., results due 15 October"
+                task = re.sub(r"[,\s]+results\s*$", "", task, flags=re.IGNORECASE)
             break
     if due is None and (m := _BARE_TRAILING.search(task)) and task[: m.start()].strip():
         due, task = resolve_due(m[1], meeting_date), task[: m.start()]
