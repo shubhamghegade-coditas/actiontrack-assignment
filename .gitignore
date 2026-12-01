@@ -1,0 +1,22 @@
+# virtualenvs
+.venv/
+venv/
+env/
+# caches / build
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+# actiontrack runtime data
+*.db
+*.db-journal
+*.sqlite
+.actiontrack/
+drafts/
+# misc
+.DS_Store
+*.zip
